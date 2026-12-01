@@ -296,3 +296,10 @@
 .uh-credentials label{display:grid;gap:7px;color:#cfc2d8;font-size:10px;font-weight:700}
 .uh-credentials input{width:100%;height:45px;border:1px solid #ffffff1b;border-radius:10px;background:#ffffff08;color:#fff;padding:0 12px;outline:0;font:500 12px 'DM Sans',sans-serif}
 .uh-credentials input:focus{border-color:#b68af4}
+
+
+/* Descubrir con perfiles reales de UnHolly */
+.discover-main{min-width:0}
+.real-profile-placeholder{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(110px,22vw,190px);font-weight:800;letter-spacing:-.08em;color:#ffffff20;background:radial-gradient(circle at 50% 38%,#8d62bb35,transparent 58%)}
+.profile-dating-style{margin-top:10px!important;color:#bda4d7!important;font-style:italic}
+@media(max-width:760px){.discover-layout{grid-template-columns:1fr}.discover-main{width:100%}.discover-layout .discover-aside{order:2}}
