@@ -64,7 +64,16 @@ export function DemoApp() {
     let alive = true
     const loadAccount = async () => {
       const { data } = await supabase.auth.getUser()
-      if (alive) setAccountEmail(data.user?.email || '')
+      if (!alive) return
+      setAccountEmail(data.user?.email || '')
+      if (data.user) {
+        const { data: profile } = await supabase
+          .from('profiles')
+          .select('display_name')
+          .eq('id', data.user.id)
+          .maybeSingle()
+        if (alive && profile?.display_name) setProfileName(profile.display_name)
+      }
     }
     loadAccount()
     return () => { alive = false }
