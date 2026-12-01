@@ -68,6 +68,32 @@ create trigger likes_create_mutual_match
 after insert on public.likes
 for each row execute function public.create_match_on_mutual_like();
 
+-- Recupera también los likes mutuos que ya existían antes de instalar el trigger.
+insert into public.matches (user_one, user_two)
+select distinct l.sender_id, l.receiver_id
+from public.likes l
+join public.likes reciprocal
+  on reciprocal.sender_id = l.receiver_id
+ and reciprocal.receiver_id = l.sender_id
+where l.sender_id < l.receiver_id
+on conflict (user_one, user_two) do nothing;
+
+insert into public.conversations (match_id)
+select m.id
+from public.matches m
+where not exists (
+  select 1 from public.conversations c where c.match_id = m.id
+)
+on conflict (match_id) where match_id is not null do nothing;
+
+insert into public.conversation_members (conversation_id, user_id)
+select c.id, participant.user_id
+from public.conversations c
+join public.matches m on m.id = c.match_id
+cross join lateral (values (m.user_one), (m.user_two)) as participant(user_id)
+where c.match_id is not null
+on conflict (conversation_id, user_id) do nothing;
+
 -- Devuelve solo los Matches del usuario autenticado y los datos públicos
 -- mínimos de la otra persona. No devuelve correo ni fecha de nacimiento.
 create or replace function public.get_my_matches()
