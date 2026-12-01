@@ -331,3 +331,17 @@
 .public-profile-body h3:first-child{margin-top:0}
 .public-profile-body>p{line-height:1.65;color:var(--muted,#c7bdd2);white-space:pre-wrap}
 .public-profile-body .settings-note{margin-top:22px}
+
+
+/* Fotos de perfil reales */
+.real-profile-photo{width:100%;height:100%;max-height:520px;object-fit:cover;display:block;border-radius:inherit}
+.real-match-avatar{overflow:hidden}
+.real-match-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.public-profile-hero .real-profile-photo{width:104px;height:104px;object-fit:cover;border-radius:50%;border:3px solid rgba(255,255,255,.2);margin-bottom:16px}
+.avatar-upload-area{display:flex;align-items:center;gap:16px;padding:14px;border:1px solid rgba(190,145,255,.2);border-radius:16px;background:rgba(143,91,205,.08)}
+.avatar-upload-preview{width:82px;height:82px;flex:0 0 82px;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:linear-gradient(145deg,#8b5cc7,#42265f);font-size:30px;font-weight:800;color:#fff}
+.avatar-upload-preview img{width:100%;height:100%;object-fit:cover}
+.avatar-upload-area>div:last-child{display:flex;flex-direction:column;gap:6px}
+.avatar-upload-area small{color:var(--muted,#b9aec7);font-size:12px}
+.avatar-upload-button{display:inline-flex!important;align-items:center;gap:7px;width:max-content;padding:9px 13px;border:1px solid rgba(190,145,255,.35);border-radius:999px;color:#dfc5ff;cursor:pointer;font-size:13px;font-weight:700}
+.avatar-upload-button input{display:none}
