@@ -10,6 +10,7 @@ import { AccountSettings } from './AccountSettings'
 type Tab = 'discover' | 'map' | 'likes' | 'chats' | 'profile'
 type PublicPreferenceProfile = { user_id: string; display_name: string; interests: string[]; intentions: string[]; dating_style: string | null }
 type DiscoverProfile = { id: string; display_name: string; age: number; city: string | null; bio: string | null; interests: string[]; intentions: string[]; dating_style: string | null }
+type MatchProfile = { match_id: string; conversation_id: string; other_user_id: string; display_name: string; age: number | null; city: string | null }
 type Person = { id: number; name: string; age: number; city: string; distance: string; bio: string; tags: string[]; lookingFor: string[]; photo: string }
 
 const people: Person[] = [
@@ -65,6 +66,9 @@ export function DemoApp() {
   const [discoverError, setDiscoverError] = useState('')
   const [realLikedIds, setRealLikedIds] = useState<string[]>([])
   const [realPassedIds, setRealPassedIds] = useState<string[]>([])
+  const [realMatches, setRealMatches] = useState<MatchProfile[]>([])
+  const [loadingMatches, setLoadingMatches] = useState(true)
+  const [matchesError, setMatchesError] = useState('')
 
   useEffect(() => {
     let alive = true
@@ -132,13 +136,51 @@ export function DemoApp() {
     return () => { alive = false }
   }, [])
 
+  async function refreshMatches() {
+    setMatchesError('')
+    const { data, error } = await supabase.rpc('get_my_matches')
+    if (error) {
+      console.warn('No se pudieron cargar los Matches', error.message)
+      setMatchesError('No se pudieron cargar tus Matches. Comprueba que has aplicado la migración.')
+      return
+    }
+    setRealMatches((data || []) as MatchProfile[])
+  }
+
+  useEffect(() => {
+    let alive = true
+    const loadMatches = async () => {
+      setLoadingMatches(true)
+      const { data, error } = await supabase.rpc('get_my_matches')
+      if (!alive) return
+      if (error) {
+        console.warn('No se pudieron cargar los Matches', error.message)
+        setMatchesError('Activa el sistema de Matches ejecutando la nueva migración SQL.')
+      } else {
+        setRealMatches((data || []) as MatchProfile[])
+        setMatchesError('')
+      }
+      setLoadingMatches(false)
+    }
+    void loadMatches()
+    return () => { alive = false }
+  }, [])
+
   async function likeDiscoverProfile(profile: DiscoverProfile) {
     const { data: authData, error: authError } = await supabase.auth.getUser()
     if (authError || !authData.user) { flash('Inicia sesión para enviar un like.'); return }
     const { error } = await supabase.from('likes').insert({ sender_id: authData.user.id, receiver_id: profile.id })
     if (error && error.code !== '23505') { console.error('No se pudo guardar el like', error); flash('No se pudo enviar el like. Inténtalo de nuevo.'); return }
     setRealLikedIds(old => old.includes(profile.id) ? old : [...old, profile.id])
-    flash(error?.code === '23505' ? 'Ya habías enviado un like a este perfil.' : 'Like enviado 💜')
+    await refreshMatches()
+    const { data: currentMatches } = await supabase.rpc('get_my_matches')
+    const becameMatch = (currentMatches || []).some((item: MatchProfile) => item.other_user_id === profile.id)
+    if (becameMatch) {
+      setRealMatches((currentMatches || []) as MatchProfile[])
+      flash('¡Es un Match! 💜 Los dos os habéis gustado.')
+    } else {
+      flash(error?.code === '23505' ? 'Ya habías enviado un like a este perfil.' : 'Like enviado 💜')
+    }
   }
 
   async function signOut() {
@@ -293,7 +335,7 @@ export function DemoApp() {
 
           {tab === 'map' && <section><div className="section-heading"><div><div className="eyebrow">CERCA DE TI</div><h1>La ciudad también <em>conecta.</em></h1><p>Explora planes y encuentros compartidos.</p></div><button className="primary-btn" onClick={() => flash('La creación de quedadas llegará en una próxima etapa')}><Plus size={17}/> Crear quedada</button></div><div className="map-placeholder"><div className="map-grid"></div><div className="map-center"><MapPin size={28}/><strong>Málaga</strong><span>Vista de mapa de demostración</span></div><div className="map-pin pin-one"><MapPin/></div><div className="map-pin pin-two"><MapPin/></div><div className="map-pin pin-three"><MapPin/></div><div className="map-disclaimer">Ubicaciones ilustrativas · No representa personas reales</div></div><div className="event-row"><div className="event-icon"><Sparkles/></div><div><strong>Planes por descubrir</strong><p>Próximamente podrás encontrar quedadas públicas y proponer tus propios planes.</p></div></div></section>}
 
-          {tab === 'likes' && <section><div className="section-heading"><div><div className="eyebrow">INTERÉS MUTUO</div><h1>Tus <em>likes.</em></h1><p>Personas a las que has mostrado interés en esta demo.</p></div></div><div className="people-grid">{liked.length ? people.filter(p => liked.includes(p.id) && !passed.includes(p.id)).map(p => <div className="person-tile like-person" key={p.id}><img src={p.photo} alt="Perfil de ejemplo"/><div className="like-person-info"><strong>{p.name}, {p.age}</strong><small>{p.city}</small><div className="like-person-actions"><button className="primary-btn" onClick={() => openIntro(p)}><MessageCircle size={14}/> Enviar mensaje · 5 🪙</button><button className="quiet-action" onClick={() => { setPassed(old => old.includes(p.id) ? old : [...old, p.id]); flash('Perfil ocultado. No volverás a verlo en esta demo.') }}>No me interesa</button><button className="quiet-action danger-action" onClick={() => setReportTarget(p)}>Denunciar</button></div></div></div>) : <div className="empty-state"><Heart size={28}/><h3>Aún no has enviado likes</h3><p>Cuando alguien te llame la atención, toca el corazón para mostrar interés.</p><button className="primary-btn" onClick={() => setTab('discover')}>Descubrir personas</button></div>}</div></section>}
+          {tab === 'likes' && <section><div className="section-heading"><div><div className="eyebrow">INTERÉS MUTUO</div><h1>Tus <em>Matches.</em></h1><p>Cuando os gustáis mutuamente, la conexión aparece aquí y queda guardada en tu cuenta.</p></div></div>{loadingMatches ? <div className="public-profile-empty">Cargando tus Matches…</div> : matchesError ? <div className="public-profile-empty">{matchesError}</div> : realMatches.length ? <div className="real-matches-grid">{realMatches.map(match => <article className="real-match-card" key={match.match_id}><div className="real-match-avatar">{(match.display_name || '?').slice(0,1).toUpperCase()}</div><div className="real-match-info"><strong>{match.display_name}{match.age ? `, ${match.age}` : ''}</strong><small>{match.city || 'Un nuevo encuentro'}</small><span><Heart size={13} fill="currentColor"/> ¡Os habéis gustado!</span></div><div className="real-match-status">Match</div></article>)}</div> : <div className="empty-state"><Heart size={28}/><h3>Aún no tienes Matches</h3><p>Cuando alguien a quien has dado like también te lo dé, aparecerá aquí automáticamente.</p><button className="primary-btn" onClick={() => setTab('discover')}>Seguir descubriendo</button></div>}<div className="sent-likes-note">Likes enviados: <strong>{realLikedIds.length}</strong></div></div></section>}
 
           {tab === 'chats' && <section><div className="section-heading"><div><div className="eyebrow">CONVERSACIONES</div><h1>Un hola puede ser <em>el comienzo.</em></h1><p>Tus conversaciones, en un solo lugar.</p></div><div className="coin-balance"><span>🪙 {coins} monedas</span><button onClick={() => setCoinStoreOpen(true)}>Conseguir monedas</button></div></div><div className="chat-layout"><div className="chat-list">{chats.map(c => <button className={`chat-list-item ${activeChat === c.id ? 'selected' : ''}`} key={c.id} onClick={() => setActiveChat(c.id)}><img src={c.photo} alt=""/><div><strong>{c.name}</strong><small>{c.preview}</small></div><time>{c.time}</time></button>)}</div><div className="chat-window">{active ? <><div className="chat-head"><img src={active.photo} alt=""/><div><strong>{active.name}</strong><small>{chatStatuses[active.id] || 'Conversación de demostración'}</small></div><button className="connection-tools-btn" onClick={() => setConnectionToolsOpen(true)}>Conexión <ChevronRight size={14}/></button>{pendingIntro.includes(active.id) && <button className="reply-demo" onClick={markIntroAnswered}>Simular respuesta · devolver monedas</button>}</div><div className="messages">{active.messages.map((m, i) => <div className={`bubble ${i === active.messages.length - 1 ? 'mine' : ''}`} key={i}>{m}</div>)}</div><div className="inbox-tools"><button onClick={() => addDemoAttachment('😊 Sticker')}>☺️ Sticker</button><button onClick={() => addDemoAttachment('GIF divertido')}>GIF</button><button onClick={() => addDemoAttachment('🎙️ Audio de prueba')}>🎙️ Audio</button><button onClick={startMiniGame}>🎮 Jugar juntos</button><label className="attach-file">＋ Archivo<input type="file" onChange={e => { if (e.target.files?.[0]) addDemoAttachment('📎 ' + e.target.files[0].name) }}/></label></div><form className="message-form" onSubmit={e => { e.preventDefault(); sendMessage() }}><input value={message} onChange={e => setMessage(e.target.value)} disabled={chatStatuses[active.id] === 'Cerrada con respeto'} placeholder={chatStatuses[active.id] === 'Cerrada con respeto' ? 'Conversación cerrada con respeto' : 'Escribe un mensaje…'}/><button className="send-btn" type="submit" disabled={chatStatuses[active.id] === 'Cerrada con respeto'}><Send size={17}/></button></form></> : <div className="chat-empty"><MessageCircle size={30}/><strong>Elige una conversación</strong><span>Selecciona un chat para ver los mensajes.</span></div>}</div></div></section>}
 
