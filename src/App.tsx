@@ -135,7 +135,7 @@ export function DemoApp() {
     }
     void loadDiscoverProfiles()
     return () => { alive = false }
-  }, [])
+  }, [tab])
 
   async function refreshMatches() {
     setMatchesError('')
@@ -165,7 +165,7 @@ export function DemoApp() {
     }
     void loadMatches()
     return () => { alive = false }
-  }, [])
+  }, [tab])
 
   async function likeDiscoverProfile(profile: DiscoverProfile) {
     const { data: authData, error: authError } = await supabase.auth.getUser()
