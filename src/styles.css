@@ -345,3 +345,9 @@
 .avatar-upload-area small{color:var(--muted,#b9aec7);font-size:12px}
 .avatar-upload-button{display:inline-flex!important;align-items:center;gap:7px;width:max-content;padding:9px 13px;border:1px solid rgba(190,145,255,.35);border-radius:999px;color:#dfc5ff;cursor:pointer;font-size:13px;font-weight:700}
 .avatar-upload-button input{display:none}
+
+/* Fotos de cuenta y enlaces sociales compartidos */
+.avatar-placeholder img,.account-large img,.mini-user .avatar-placeholder img,.account-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.public-social-links{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0 4px}
+.public-social-links a{display:inline-flex;align-items:center;padding:9px 13px;border:1px solid rgba(184,143,255,.28);border-radius:999px;background:rgba(168,121,255,.1);color:#decaff;text-decoration:none;font-size:12px;font-weight:650}
+.public-social-links a:hover{background:rgba(168,121,255,.2)}
