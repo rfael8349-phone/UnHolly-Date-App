@@ -9,6 +9,7 @@ returns table (
   age integer,
   city text,
   bio text,
+  avatar_path text,
   interests text[],
   intentions text[],
   dating_style text
@@ -24,6 +25,7 @@ as $$
     extract(year from pg_catalog.age(current_date, p.birth_date))::integer as age,
     p.city,
     p.bio,
+    p.avatar_path,
     case
       when coalesce(pp.show_interests, false) then coalesce(pp.interests, '{}'::text[])
       else '{}'::text[]
