@@ -9,6 +9,7 @@ import { AccountSettings } from './AccountSettings'
 
 type Tab = 'discover' | 'map' | 'likes' | 'chats' | 'profile'
 type PublicPreferenceProfile = { user_id: string; display_name: string; interests: string[]; intentions: string[]; dating_style: string | null }
+type DiscoverProfile = { id: string; display_name: string; age: number; city: string | null; bio: string | null; interests: string[]; intentions: string[]; dating_style: string | null }
 type Person = { id: number; name: string; age: number; city: string; distance: string; bio: string; tags: string[]; lookingFor: string[]; photo: string }
 
 const people: Person[] = [
@@ -59,6 +60,11 @@ export function DemoApp() {
   const [chatStatuses, setChatStatuses] = useState<Record<number,string>>({})
   const [publicPreferenceProfiles, setPublicPreferenceProfiles] = useState<PublicPreferenceProfile[]>([])
   const [loadingPublicProfiles, setLoadingPublicProfiles] = useState(false)
+  const [discoverProfiles, setDiscoverProfiles] = useState<DiscoverProfile[]>([])
+  const [loadingDiscoverProfiles, setLoadingDiscoverProfiles] = useState(true)
+  const [discoverError, setDiscoverError] = useState('')
+  const [realLikedIds, setRealLikedIds] = useState<string[]>([])
+  const [realPassedIds, setRealPassedIds] = useState<string[]>([])
 
   useEffect(() => {
     let alive = true
@@ -96,6 +102,44 @@ export function DemoApp() {
     loadPublicPreferences()
     return () => { alive = false }
   }, [])
+
+  useEffect(() => {
+    let alive = true
+    const loadDiscoverProfiles = async () => {
+      setLoadingDiscoverProfiles(true)
+      setDiscoverError('')
+      const { data: authData, error: authError } = await supabase.auth.getUser()
+      if (authError || !authData.user) {
+        if (alive) { setDiscoverError('Inicia sesión para descubrir perfiles.'); setLoadingDiscoverProfiles(false) }
+        return
+      }
+      const userId = authData.user.id
+      const [{ data, error }, { data: likesData, error: likesError }] = await Promise.all([
+        supabase.rpc('get_discoverable_profiles'),
+        supabase.from('likes').select('receiver_id').eq('sender_id', userId)
+      ])
+      if (!alive) return
+      if (error) {
+        console.warn('No se pudieron cargar perfiles reales', error.message)
+        setDiscoverError(error.message.includes('get_discoverable_profiles') ? 'Falta aplicar la migración de perfiles públicos en Supabase.' : 'No se pudieron cargar los perfiles. Revisa la configuración de Supabase.')
+        setDiscoverProfiles([])
+      } else { setDiscoverProfiles((data || []) as DiscoverProfile[]) }
+      if (likesError) console.warn('No se pudieron cargar tus likes', likesError.message)
+      else setRealLikedIds((likesData || []).map((item: { receiver_id: string }) => item.receiver_id))
+      setLoadingDiscoverProfiles(false)
+    }
+    void loadDiscoverProfiles()
+    return () => { alive = false }
+  }, [])
+
+  async function likeDiscoverProfile(profile: DiscoverProfile) {
+    const { data: authData, error: authError } = await supabase.auth.getUser()
+    if (authError || !authData.user) { flash('Inicia sesión para enviar un like.'); return }
+    const { error } = await supabase.from('likes').insert({ sender_id: authData.user.id, receiver_id: profile.id })
+    if (error && error.code !== '23505') { console.error('No se pudo guardar el like', error); flash('No se pudo enviar el like. Inténtalo de nuevo.'); return }
+    setRealLikedIds(old => old.includes(profile.id) ? old : [...old, profile.id])
+    flash(error?.code === '23505' ? 'Ya habías enviado un like a este perfil.' : 'Like enviado 💜')
+  }
 
   async function signOut() {
     if (!supabase) { flash('La sesión de demostración no está conectada.'); return }
@@ -219,15 +263,30 @@ export function DemoApp() {
             <div className="section-heading"><div><div className="eyebrow">CONEXIONES CON SENTIDO</div><h1>Hay personas por <em>descubrir.</em></h1><p>Conoce gente nueva, a tu ritmo y sin presiones.</p></div><button className="outline-btn" onClick={() => setShowFilters(!showFilters)}><SlidersHorizontal size={17}/> Filtros</button></div>
             {showFilters && <div className="filter-panel"><strong>Preferencias de descubrimiento</strong><div className="filter-chips"><button className="chip selected">Cerca de mí</button><button className="chip">Relación</button><button className="chip">Amistad</button><button className="chip">Conocer gente</button></div><small>Los filtros avanzados estarán disponibles cuando conectemos tu cuenta.</small></div>}
             <div className="discover-layout">
-              <div className="profile-card">
-                <div className="profile-photo" style={{ backgroundImage: `linear-gradient(180deg, transparent 48%, rgba(12,8,19,.9) 100%), url("${current.photo}")` }}>
-                  <span className="online-tag"><span/> Perfil de ejemplo</span>
-                  <button className="photo-more" onClick={() => flash('Opciones de perfil de demostración')}><MoreHorizontal size={21}/></button>
-                  <div className="photo-info"><div className="profile-name">{current.name}, {current.age}</div><div className="profile-location"><MapPin size={14}/>{current.city} · {current.distance}</div></div>
-                </div>
-                <div className="profile-details"><p>{current.bio}</p><div className="tag-row">{current.tags.map(t => <span className="tag" key={t}>{t}</span>)}</div><div className="looking-for-row"><small>QUÉ BUSCA</small><div>{current.lookingFor.map(t=><span className="looking-for-tag" key={t}>{t}</span>)}</div></div><div className="card-actions"><button className="pass-action" onClick={passPerson} aria-label="Pasar"><X size={23}/></button><button className="like-action" onClick={likePerson} aria-label="Me gusta"><Heart size={24} fill="currentColor"/></button></div></div>
+              <div className="discover-main">
+                {loadingDiscoverProfiles ? <div className="public-profile-empty">Buscando personas reales…</div>
+                : discoverError ? <div className="public-profile-empty">{discoverError}</div>
+                : discoverProfiles.filter(profile => !realLikedIds.includes(profile.id) && !realPassedIds.includes(profile.id)).length === 0
+                  ? <div className="public-profile-empty"><strong>Por ahora no hay más perfiles disponibles.</strong><p>Cuando otras personas mayores de 18 años completen su perfil y activen «Mostrar mi perfil en Descubrir», aparecerán aquí.</p></div>
+                  : (() => {
+                    const profile = discoverProfiles.find(item => !realLikedIds.includes(item.id) && !realPassedIds.includes(item.id))!
+                    const initials = profile.display_name.trim().slice(0, 1).toUpperCase()
+                    return <article className="profile-card">
+                      <div className="profile-photo" style={{ backgroundImage: "linear-gradient(180deg, rgba(20,12,30,.08) 20%, rgba(12,8,19,.94) 100%)" }}>
+                        <div className="real-profile-placeholder">{initials}</div>
+                        <span className="online-tag"><span/> Perfil real</span>
+                        <div className="photo-info"><div className="profile-name">{profile.display_name}, {profile.age}</div><div className="profile-location"><MapPin size={14}/>{profile.city || "Ubicación no indicada"}</div></div>
+                      </div>
+                      <div className="profile-details"><p>{profile.bio || "Todavía no ha añadido una presentación."}</p>
+                        {profile.interests?.length > 0 && <div className="tag-row">{profile.interests.map(tag => <span className="tag" key={tag}>{tag}</span>)}</div>}
+                        {profile.intentions?.length > 0 && <div className="looking-for-row"><small>QUÉ BUSCA</small><div>{profile.intentions.map(item => <span className="looking-for-tag" key={item}>{item}</span>)}</div></div>}
+                        {profile.dating_style && <p className="profile-dating-style">{profile.dating_style}</p>}
+                        <div className="card-actions"><button className="pass-action" onClick={() => setRealPassedIds(old => [...old, profile.id])} aria-label="Pasar este perfil"><X size={23}/></button><button className="like-action" onClick={() => void likeDiscoverProfile(profile)} aria-label="Me gusta"><Heart size={24} fill="currentColor"/></button></div>
+                      </div>
+                    </article>
+                  })()}
               </div>
-              <aside className="discover-aside"><div className="aside-title"><Sparkles size={17}/> Una conexión empieza aquí</div><h3>No se trata de deslizar sin parar.</h3><p>Queremos que descubras personas con intereses y formas de ver la vida que conecten contigo.</p><div className="aside-stat"><div><strong>{liked.length}</strong><span>Likes enviados</span></div><div><strong>{remaining.length}</strong><span>Perfiles por ver</span></div></div><div className="privacy-note"><LockKeyhole size={17}/><span>Tu ubicación exacta nunca se muestra a otros perfiles.</span></div></aside>
+              <aside className="discover-aside"><div className="aside-title"><Sparkles size={17}/> Una conexión empieza aquí</div><h3>No se trata de deslizar sin parar.</h3><p>Ahora verás perfiles reales que han decidido participar y compartir su información.</p><div className="aside-stat"><div><strong>{realLikedIds.length}</strong><span>Likes enviados</span></div><div><strong>{discoverProfiles.filter(profile => !realLikedIds.includes(profile.id) && !realPassedIds.includes(profile.id)).length}</strong><span>Perfiles disponibles</span></div></div><div className="privacy-note"><LockKeyhole size={17}/><span>Solo mostramos datos de perfil autorizados. Nunca publicamos correo ni fecha de nacimiento completa.</span></div></aside>
             </div>
             <div className="public-preferences-section"><div className="eyebrow">PERSONAS REALES · PREFERENCIAS COMPARTIDAS</div><h2>Qué buscan otras personas</h2><p>Solo mostramos perfiles que han decidido ser visibles y compartir sus gustos o intenciones.</p>{loadingPublicProfiles?<div className="public-profile-empty">Cargando perfiles…</div>:publicPreferenceProfiles.length===0?<div className="public-profile-empty">Todavía no hay perfiles visibles con preferencias compartidas. Cuando otras personas completen su perfil y activen su visibilidad, aparecerán aquí.</div>:<div className="public-preferences-grid">{publicPreferenceProfiles.map(profile=><article className="public-preference-card" key={profile.user_id}><strong>{profile.display_name}</strong>{profile.intentions.length>0&&<div><small>QUÉ BUSCA</small><div className="public-tag-list">{profile.intentions.map(item=><span key={item}>{item}</span>)}</div></div>}{profile.interests.length>0&&<div><small>LE GUSTA</small><div className="public-tag-list">{profile.interests.map(item=><span key={item}>{item}</span>)}</div></div>}{profile.dating_style&&<p>{profile.dating_style}</p>}</article>)}</div>}</div>
           </section>}
