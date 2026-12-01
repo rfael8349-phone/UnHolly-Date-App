@@ -351,3 +351,27 @@
 .public-social-links{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0 4px}
 .public-social-links a{display:inline-flex;align-items:center;padding:9px 13px;border:1px solid rgba(184,143,255,.28);border-radius:999px;background:rgba(168,121,255,.1);color:#decaff;text-decoration:none;font-size:12px;font-weight:650}
 .public-social-links a:hover{background:rgba(168,121,255,.2)}
+
+
+/* Solicitudes de conversación: bandeja y primer contacto */
+.request-inbox{margin:18px 0 22px;padding:17px;border:1px solid rgba(184,143,255,.2);border-radius:16px;background:rgba(168,121,255,.055)}
+.request-inbox>.eyebrow{margin-bottom:12px}
+.request-empty{margin:0;color:#a99bb7;font-size:12px}
+.request-card{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:13px 0;border-top:1px solid #ffffff12}
+.request-card:first-of-type{border-top:0}
+.request-card>div:first-child{min-width:0}
+.request-card strong{font-size:13px;color:#f5edff}
+.request-card p{margin:6px 0;color:#e3d8ed;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.request-card small{color:#9e8eac;font-size:10px}
+.request-actions{display:flex;gap:7px;flex:0 0 auto}
+.request-actions button{padding:8px 11px;border:1px solid #b68af466;border-radius:9px;background:#a77be91b;color:#e6d5ff;font-size:11px;font-weight:750}
+.request-actions button:first-child{background:#a77be9;color:white}
+.request-actions button:disabled{opacity:.55}
+.request-compose{display:grid;gap:9px;margin-top:22px;padding:17px;border:1px solid rgba(184,143,255,.22);border-radius:14px;background:#a77be90b}
+.request-compose h3{margin:0;font-size:14px}
+.request-compose p{margin:0;color:#a99bb7;font-size:11px;line-height:1.6}
+.request-compose textarea{width:100%;min-height:100px;resize:vertical;padding:12px;border:1px solid #ffffff24;border-radius:10px;background:#ffffff09;color:#fff;font:inherit;font-size:12px;outline:0}
+.request-compose textarea:focus{border-color:#b68af4}
+.request-compose>small{text-align:right;color:#9e8eac;font-size:10px}
+.request-compose .primary-btn{justify-self:start}
+@media(max-width:560px){.request-card{align-items:flex-start;flex-direction:column}.request-actions{width:100%}.request-actions button{flex:1}.request-compose .primary-btn{width:100%}}
