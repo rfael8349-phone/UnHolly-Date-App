@@ -408,3 +408,10 @@
  .public-profile-dialog .public-profile-hero{padding-left:38px;padding-right:38px}
  .public-profile-dialog .public-profile-body{padding-left:14px;padding-right:14px}
 }
+
+
+.public-social-section{margin-top:20px;padding-top:2px}
+.public-social-section h3{margin:0 0 9px!important}
+.public-profile-muted{margin:7px 0 0;color:#9e90ab;font-size:11px;line-height:1.55}
+.public-profile-dialog .public-social-links a{min-height:38px}
+.public-profile-dialog .public-social-links a:focus-visible,.public-profile-dialog button:focus-visible{outline:2px solid #d3b3ff;outline-offset:3px}
